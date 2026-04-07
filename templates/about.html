@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About - Kenza Shop</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header>
+        <div class="logo">Kenza Shop</div>
+        <nav>
+            <a href="{{ url_for('home') }}">Home</a>
+            <a href="{{ url_for('about') }}">About</a>
+            <a href="{{ url_for('contact') }}">Contact</a>
+            <a href="{{ url_for('cart') }}">Cart</a>
+        </nav>
+    </header>
+
+    <section class="page-section">
+        <h1>About Us</h1>
+        <p>
+            Kenza Shop is a fashion clothing website created to provide customers with modern, elegant, and affordable
+            outfits. Our goal is to make shopping easy while helping customers discover styles they love.
+        </p>
+        <p>
+            We specialize in quality fashion items, including dresses, tops, shoes, bags, and accessories,
+            all carefully selected to match today’s trends.
+        </p>
+    </section>
+</body>
+</html>

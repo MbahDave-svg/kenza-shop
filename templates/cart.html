@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart - Kenza Shop</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header>
+        <div class="logo">Kenza Shop</div>
+        <nav>
+            <a href="{{ url_for('home') }}">Home</a>
+            <a href="{{ url_for('about') }}">About</a>
+            <a href="{{ url_for('contact') }}">Contact</a>
+            <a href="{{ url_for('cart') }}">Cart</a>
+        </nav>
+    </header>
+
+    <section class="page-section">
+        <h1>Your Cart</h1>
+
+        <div id="cartItems"></div>
+        <h2 id="cartTotal">Total: 0 FCFA</h2>
+
+        <div class="checkout-box">
+            <h3>Customer Information</h3>
+            <input type="text" id="customerName" placeholder="Full Name">
+            <input type="text" id="customerPhone" placeholder="Phone Number">
+            <input type="text" id="customerAddress" placeholder="Delivery Address">
+            <button onclick="checkout()">Purchase Now</button>
+            <p id="checkoutMessage"></p>
+        </div>
+    </section>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

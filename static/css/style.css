@@ -1,0 +1,367 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f8f8f8;
+    color: #222;
+}
+
+header {
+    background: #111827;
+    color: white;
+    padding: 18px 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.logo {
+    font-size: 24px;
+    font-weight: bold;
+}
+
+nav a {
+    color: white;
+    text-decoration: none;
+    margin-left: 18px;
+    font-size: 15px;
+}
+
+nav a:hover {
+    text-decoration: underline;
+}
+
+.hero {
+    min-height: 70vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    background: linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)),
+                url('https://images.unsplash.com/photo-1445205170230-053b83016050?q=80&w=1400&auto=format&fit=crop') center/cover no-repeat;
+    color: white;
+    padding: 40px 20px;
+}
+
+.hero-text h1 {
+    font-size: 48px;
+    margin-bottom: 15px;
+}
+
+.hero-text p {
+    font-size: 18px;
+    max-width: 700px;
+    margin: 0 auto 25px;
+}
+
+.hero-btn {
+    display: inline-block;
+    padding: 14px 25px;
+    background: #e11d48;
+    color: white;
+    text-decoration: none;
+    border-radius: 8px;
+}
+
+.section,
+.page-section,
+.mini-about {
+    width: 90%;
+    max-width: 1200px;
+    margin: 40px auto;
+}
+
+.section h2,
+.page-section h1,
+.mini-about h2 {
+    margin-bottom: 20px;
+    color: #111827;
+}
+
+.products-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 24px;
+}
+
+.product-card {
+    background: white;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+    padding-bottom: 18px;
+}
+
+.product-card img {
+    width: 100%;
+    height: 300px;
+    object-fit: cover;
+}
+
+.product-card h3,
+.product-card p,
+.product-card button {
+    margin-left: 15px;
+    margin-right: 15px;
+}
+
+.product-card h3 {
+    margin-top: 15px;
+    margin-bottom: 10px;
+}
+
+.category {
+    font-size: 14px;
+    color: #777;
+    margin-bottom: 8px;
+}
+
+.price {
+    font-weight: bold;
+    color: #111827;
+    margin: 12px 15px;
+}
+
+.stock {
+    font-weight: bold;
+    margin-bottom: 12px;
+}
+
+.in-stock {
+    color: green;
+}
+
+.low-stock {
+    color: orange;
+}
+
+.out-stock {
+    color: red;
+}
+
+.add-cart-btn,
+.disabled-btn,
+button {
+    padding: 12px 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #111827;
+    color: white;
+}
+
+.disabled-btn {
+    background: gray;
+    cursor: not-allowed;
+}
+
+.mini-about {
+    background: white;
+    padding: 30px;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    background: #111827;
+    color: white;
+    margin-top: 40px;
+}
+
+#cartItems {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+.cart-row {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #ddd;
+    padding: 12px 0;
+    gap: 20px;
+}
+
+.remove-btn {
+    background: crimson;
+    color: white;
+    border: none;
+    padding: 8px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.checkout-box,
+.contact-form,
+.admin-login-box,
+.admin-card {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+}
+
+.checkout-box input,
+.contact-form input,
+.contact-form textarea,
+.admin-login-box input,
+.admin-card input,
+.admin-card textarea,
+button {
+    width: 100%;
+    margin-top: 12px;
+}
+
+input,
+textarea {
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+}
+
+textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.admin-login-box {
+    width: 90%;
+    max-width: 400px;
+    margin: 80px auto;
+}
+
+.error-text {
+    color: red;
+    margin-top: 10px;
+}
+
+.demo-note {
+    margin-top: 15px;
+    color: #555;
+}
+
+.admin-grid {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 25px;
+    margin-bottom: 30px;
+}
+
+.orders-card {
+    margin-top: 20px;
+}
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+table th,
+table td {
+    border: 1px solid #ddd;
+    padding: 10px;
+    text-align: left;
+}
+
+.delete-btn {
+    background: crimson;
+    color: white;
+    padding: 8px 10px;
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+@media (max-width: 768px) {
+    header {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .hero-text h1 {
+        font-size: 34px;
+    }
+
+    .admin-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .cart-row {
+        flex-direction: column;
+    }
+}
+
+.shop-tools {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 25px;
+    flex-wrap: wrap;
+}
+
+.shop-tools input,
+.shop-tools select {
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    min-width: 220px;
+    background: white;
+}
+
+.qty-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 15px;
+}
+
+.qty-box input {
+    width: 80px;
+    margin-top: 0;
+}
+
+.inline-stock-form {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.inline-stock-form input {
+    width: 80px;
+    margin-top: 0;
+}
+
+.inline-stock-form button {
+    width: auto;
+    margin-top: 0;
+    padding: 8px 12px;
+}
+
+.actions-cell {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.edit-btn {
+    background: #2563eb;
+    color: white;
+    padding: 8px 10px;
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+.edit-box {
+    max-width: 600px;
+}
