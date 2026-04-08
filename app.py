@@ -1,19 +1,89 @@
 import os
-from flask import Flask, render_template, request, jsonify, redirect, url_for, session
-from pymongo import MongoClient
-from bson.objectid import ObjectId
+import sqlite3
 from datetime import datetime
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session, g
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "kenza_shop_secret_key")
 
-# MongoDB connection
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
-client = MongoClient(MONGO_URI)
-db = client["kenza_shop"]
+DATABASE = "kenza_shop.db"
 
-products_collection = db["products"]
-orders_collection = db["orders"]
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DATABASE)
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(error):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+def init_db():
+    db = get_db()
+
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS admins (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT NOT NULL UNIQUE,
+            password TEXT NOT NULL
+        )
+    """)
+
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS products (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            price REAL NOT NULL,
+            stock INTEGER NOT NULL,
+            image TEXT,
+            description TEXT
+        )
+    """)
+
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            customer_name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            address TEXT NOT NULL,
+            total REAL NOT NULL,
+            date TEXT NOT NULL
+        )
+    """)
+
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS order_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            price REAL NOT NULL,
+            quantity INTEGER NOT NULL,
+            subtotal REAL NOT NULL,
+            FOREIGN KEY (order_id) REFERENCES orders(id),
+            FOREIGN KEY (product_id) REFERENCES products(id)
+        )
+    """)
+
+    admin = db.execute("SELECT * FROM admins WHERE username = ?", ("admin",)).fetchone()
+    if not admin:
+        db.execute(
+            "INSERT INTO admins (username, password) VALUES (?, ?)",
+            ("admin", "admin123")
+        )
+
+    db.commit()
+
+
+@app.before_request
+def setup():
+    init_db()
 
 
 def get_stock_status(stock):
@@ -27,22 +97,23 @@ def get_stock_status(stock):
 
 @app.route("/")
 def home():
+    db = get_db()
+    rows = db.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+
     products = []
     categories = set()
 
-    for product in products_collection.find():
-        category = product.get("category", "")
-        categories.add(category)
-
+    for product in rows:
+        categories.add(product["category"])
         products.append({
-            "id": str(product["_id"]),
-            "name": product.get("name", ""),
-            "category": category,
-            "price": product.get("price", 0),
-            "stock": product.get("stock", 0),
-            "image": product.get("image", "https://via.placeholder.com/250x300?text=Kenza+Shop"),
-            "description": product.get("description", ""),
-            "status": get_stock_status(product.get("stock", 0))
+            "id": product["id"],
+            "name": product["name"],
+            "category": product["category"],
+            "price": product["price"],
+            "stock": product["stock"],
+            "image": product["image"] if product["image"] else "https://via.placeholder.com/250x300?text=Kenza+Shop",
+            "description": product["description"] if product["description"] else "",
+            "status": get_stock_status(product["stock"])
         })
 
     return render_template("home.html", products=products, categories=sorted(categories))
@@ -65,18 +136,22 @@ def cart():
 
 @app.route("/get_products", methods=["GET"])
 def get_products():
+    db = get_db()
+    rows = db.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
+
     products = []
-    for product in products_collection.find():
+    for product in rows:
         products.append({
-            "id": str(product["_id"]),
-            "name": product.get("name", ""),
-            "category": product.get("category", ""),
-            "price": product.get("price", 0),
-            "stock": product.get("stock", 0),
-            "image": product.get("image", "https://via.placeholder.com/250x300?text=Kenza+Shop"),
-            "description": product.get("description", ""),
-            "status": get_stock_status(product.get("stock", 0))
+            "id": product["id"],
+            "name": product["name"],
+            "category": product["category"],
+            "price": product["price"],
+            "stock": product["stock"],
+            "image": product["image"] if product["image"] else "https://via.placeholder.com/250x300?text=Kenza+Shop",
+            "description": product["description"] if product["description"] else "",
+            "status": get_stock_status(product["stock"])
         })
+
     return jsonify(products)
 
 
@@ -96,6 +171,7 @@ def checkout():
         if not cart_items:
             return jsonify({"success": False, "message": "Cart is empty"}), 400
 
+        db = get_db()
         order_items = []
         total = 0
 
@@ -103,7 +179,10 @@ def checkout():
             product_id = item.get("product_id")
             quantity = int(item.get("quantity", 0))
 
-            product = products_collection.find_one({"_id": ObjectId(product_id)})
+            product = db.execute(
+                "SELECT * FROM products WHERE id = ?",
+                (product_id,)
+            ).fetchone()
 
             if not product:
                 return jsonify({"success": False, "message": "A product was not found"}), 404
@@ -121,29 +200,41 @@ def checkout():
             total += subtotal
 
             order_items.append({
-                "product_id": str(product["_id"]),
+                "product_id": product["id"],
                 "name": product["name"],
                 "price": product["price"],
                 "quantity": quantity,
                 "subtotal": subtotal
             })
 
+        cursor = db.execute(
+            "INSERT INTO orders (customer_name, phone, address, total, date) VALUES (?, ?, ?, ?, ?)",
+            (customer_name, phone, address, total, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        )
+        order_id = cursor.lastrowid
+
         for item in order_items:
-            products_collection.update_one(
-                {"_id": ObjectId(item["product_id"])},
-                {"$inc": {"stock": -item["quantity"]}}
+            db.execute(
+                """
+                INSERT INTO order_items (order_id, product_id, name, price, quantity, subtotal)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    order_id,
+                    item["product_id"],
+                    item["name"],
+                    item["price"],
+                    item["quantity"],
+                    item["subtotal"]
+                )
             )
 
-        order = {
-            "customer_name": customer_name,
-            "phone": phone,
-            "address": address,
-            "items": order_items,
-            "total": total,
-            "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        }
+            db.execute(
+                "UPDATE products SET stock = stock - ? WHERE id = ?",
+                (item["quantity"], item["product_id"])
+            )
 
-        orders_collection.insert_one(order)
+        db.commit()
 
         return jsonify({
             "success": True,
@@ -162,10 +253,16 @@ def admin_login():
 
 @app.route("/admin/login", methods=["POST"])
 def admin_login_post():
-    username = request.form.get("username")
-    password = request.form.get("password")
+    username = request.form.get("username", "").strip()
+    password = request.form.get("password", "").strip()
 
-    if username == "admin" and password == "admin123":
+    db = get_db()
+    admin = db.execute(
+        "SELECT * FROM admins WHERE username = ? AND password = ?",
+        (username, password)
+    ).fetchone()
+
+    if admin:
         session["admin"] = True
         return redirect(url_for("admin_dashboard"))
 
@@ -177,27 +274,31 @@ def admin_dashboard():
     if not session.get("admin"):
         return redirect(url_for("admin_login"))
 
+    db = get_db()
+
+    product_rows = db.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
     products = []
-    for product in products_collection.find():
+    for product in product_rows:
         products.append({
-            "id": str(product["_id"]),
-            "name": product.get("name", ""),
-            "category": product.get("category", ""),
-            "price": product.get("price", 0),
-            "stock": product.get("stock", 0),
-            "image": product.get("image", ""),
-            "description": product.get("description", ""),
-            "status": get_stock_status(product.get("stock", 0))
+            "id": product["id"],
+            "name": product["name"],
+            "category": product["category"],
+            "price": product["price"],
+            "stock": product["stock"],
+            "image": product["image"] if product["image"] else "",
+            "description": product["description"] if product["description"] else "",
+            "status": get_stock_status(product["stock"])
         })
 
+    order_rows = db.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
     orders = []
-    for order in orders_collection.find().sort("_id", -1):
+    for order in order_rows:
         orders.append({
-            "customer_name": order.get("customer_name", ""),
-            "phone": order.get("phone", ""),
-            "address": order.get("address", ""),
-            "total": order.get("total", 0),
-            "date": order.get("date", "")
+            "customer_name": order["customer_name"],
+            "phone": order["phone"],
+            "address": order["address"],
+            "total": order["total"],
+            "date": order["date"]
         })
 
     return render_template("admin_dashboard.html", products=products, orders=orders)
@@ -218,42 +319,51 @@ def add_product():
     if not name or not category or not price or not stock:
         return redirect(url_for("admin_dashboard"))
 
-    product = {
-        "name": name,
-        "category": category,
-        "price": float(price),
-        "stock": int(stock),
-        "image": image if image else "https://via.placeholder.com/250x300?text=Kenza+Shop",
-        "description": description
-    }
+    db = get_db()
+    db.execute(
+        """
+        INSERT INTO products (name, category, price, stock, image, description)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            name,
+            category,
+            float(price),
+            int(stock),
+            image if image else "",
+            description
+        )
+    )
+    db.commit()
 
-    products_collection.insert_one(product)
     return redirect(url_for("admin_dashboard"))
 
 
-@app.route("/admin/edit_product/<product_id>")
+@app.route("/admin/edit_product/<int:product_id>")
 def edit_product(product_id):
     if not session.get("admin"):
         return redirect(url_for("admin_login"))
 
-    product = products_collection.find_one({"_id": ObjectId(product_id)})
+    db = get_db()
+    product = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+
     if not product:
         return redirect(url_for("admin_dashboard"))
 
     product_data = {
-        "id": str(product["_id"]),
-        "name": product.get("name", ""),
-        "category": product.get("category", ""),
-        "price": product.get("price", 0),
-        "stock": product.get("stock", 0),
-        "image": product.get("image", ""),
-        "description": product.get("description", "")
+        "id": product["id"],
+        "name": product["name"],
+        "category": product["category"],
+        "price": product["price"],
+        "stock": product["stock"],
+        "image": product["image"] if product["image"] else "",
+        "description": product["description"] if product["description"] else ""
     }
 
     return render_template("edit_product.html", product=product_data)
 
 
-@app.route("/admin/update_product/<product_id>", methods=["POST"])
+@app.route("/admin/update_product/<int:product_id>", methods=["POST"])
 def update_product(product_id):
     if not session.get("admin"):
         return redirect(url_for("admin_login"))
@@ -265,44 +375,54 @@ def update_product(product_id):
     image = request.form.get("image", "").strip()
     description = request.form.get("description", "").strip()
 
-    products_collection.update_one(
-        {"_id": ObjectId(product_id)},
-        {
-            "$set": {
-                "name": name,
-                "category": category,
-                "price": float(price),
-                "stock": int(stock),
-                "image": image if image else "https://via.placeholder.com/250x300?text=Kenza+Shop",
-                "description": description
-            }
-        }
+    db = get_db()
+    db.execute(
+        """
+        UPDATE products
+        SET name = ?, category = ?, price = ?, stock = ?, image = ?, description = ?
+        WHERE id = ?
+        """,
+        (
+            name,
+            category,
+            float(price),
+            int(stock),
+            image if image else "",
+            description,
+            product_id
+        )
     )
+    db.commit()
 
     return redirect(url_for("admin_dashboard"))
 
 
-@app.route("/admin/update_stock/<product_id>", methods=["POST"])
+@app.route("/admin/update_stock/<int:product_id>", methods=["POST"])
 def update_stock(product_id):
     if not session.get("admin"):
         return redirect(url_for("admin_login"))
 
     stock = request.form.get("stock", 0)
 
-    products_collection.update_one(
-        {"_id": ObjectId(product_id)},
-        {"$set": {"stock": int(stock)}}
+    db = get_db()
+    db.execute(
+        "UPDATE products SET stock = ? WHERE id = ?",
+        (int(stock), product_id)
     )
+    db.commit()
 
     return redirect(url_for("admin_dashboard"))
 
 
-@app.route("/admin/delete_product/<product_id>")
+@app.route("/admin/delete_product/<int:product_id>")
 def delete_product(product_id):
     if not session.get("admin"):
         return redirect(url_for("admin_login"))
 
-    products_collection.delete_one({"_id": ObjectId(product_id)})
+    db = get_db()
+    db.execute("DELETE FROM products WHERE id = ?", (product_id,))
+    db.commit()
+
     return redirect(url_for("admin_dashboard"))
 
 
